@@ -6,6 +6,7 @@
 
 import 'package:material_ui/material_ui.dart';
 
+import 'app_theme.dart';
 import 'booking_form_page.dart';
 
 void main() => runApp(const HotelReservationApp());
@@ -17,7 +18,7 @@ class HotelReservationApp extends StatelessWidget {
   Widget build(BuildContext context) {
     return MaterialApp(
       title: 'Hotel Reservation',
-      theme: ThemeData(colorSchemeSeed: Colors.deepPurple),
+      theme: buildAppTheme(),
       home: const BookingFormPage(),
     );
   }
