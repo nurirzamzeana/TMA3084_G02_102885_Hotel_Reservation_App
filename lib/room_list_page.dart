@@ -25,122 +25,165 @@ class RoomListPage extends StatefulWidget {
   State<RoomListPage> createState() => _RoomListPageState();
 }
 
-class _RoomListPageState extends State<RoomListPage> {
+class _RoomListPageState extends State<RoomListPage>
+    with SingleTickerProviderStateMixin {
   late final List<RoomType> _rooms;
+  late final AnimationController _intro = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 900),
+  );
 
   @override
   void initState() {
     super.initState();
     _rooms = buildRooms(widget.preferred);
+    _intro.forward();
+  }
+
+  @override
+  void dispose() {
+    _intro.dispose();
+    super.dispose();
+  }
+
+  Widget _infoRow(IconData icon, String text) {
+    return Row(
+      children: [
+        Container(
+          padding: const EdgeInsets.all(10),
+          decoration: const BoxDecoration(
+            color: kCream,
+            shape: BoxShape.circle,
+          ),
+          child: Icon(icon, color: kGold, size: 20),
+        ),
+        const SizedBox(width: 14),
+        Expanded(child: Text(text, style: serifStyle(size: 18))),
+      ],
+    );
   }
 
   @override
   Widget build(BuildContext context) {
     final guestText =
         widget.guests == 1 ? '1 guest' : '${widget.guests} guests';
-    const summaryStyle = TextStyle(
-      color: Colors.white,
-      fontSize: 16,
-      fontWeight: FontWeight.w600,
-    );
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Choose Your Room')),
+      appBar: AppBar(
+        title: Text('Choose Your Room', style: serifStyle(size: 22)),
+        centerTitle: true,
+        backgroundColor: kIvory,
+        foregroundColor: kCharcoal,
+        elevation: 0,
+        scrolledUnderElevation: 0,
+      ),
       body: SingleChildScrollView(
-        padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
+        padding: const EdgeInsets.fromLTRB(20, 8, 20, 32),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Container(
-              padding: const EdgeInsets.all(18),
-              decoration: BoxDecoration(
-                gradient: const LinearGradient(colors: [kTeal, kTealLight]),
-                borderRadius: BorderRadius.circular(20),
-              ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
-                    children: [
-                      const Icon(Icons.calendar_month, color: Colors.white),
-                      const SizedBox(width: 10),
-                      Text('Check-in ${widget.checkIn}', style: summaryStyle),
-                    ],
-                  ),
-                  const SizedBox(height: 10),
-                  Row(
-                    children: [
-                      const Icon(Icons.people, color: Colors.white),
-                      const SizedBox(width: 10),
-                      Text(guestText, style: summaryStyle),
-                    ],
-                  ),
-                ],
+            Reveal(
+              animation: _intro,
+              order: 0,
+              child: LuxCard(
+                child: Column(
+                  children: [
+                    _infoRow(
+                      Icons.calendar_month_outlined,
+                      'Check-in ${widget.checkIn}',
+                    ),
+                    const Padding(
+                      padding: EdgeInsets.symmetric(vertical: 14),
+                      child: Divider(color: kBorder, height: 1),
+                    ),
+                    _infoRow(Icons.people_outline, guestText),
+                  ],
+                ),
               ),
             ),
-            const SizedBox(height: 16),
-            const Text(
-              'Tap a room to see what it offers',
-              style: TextStyle(color: kTeal, fontWeight: FontWeight.w600),
+            const SizedBox(height: 28),
+            Reveal(
+              animation: _intro,
+              order: 1,
+              child: Text(
+                'SELECT YOUR ROOM',
+                style: eyebrowStyle(color: kBrown),
+              ),
             ),
-            const SizedBox(height: 8),
-            ClipRRect(
-              borderRadius: BorderRadius.circular(18),
-              child: ExpansionPanelList(
-                elevation: 0,
-                expansionCallback: (int index, bool isExpanded) {
-                  setState(() => _rooms[index].isExpanded = isExpanded);
-                },
-                children: _rooms.map<ExpansionPanel>((RoomType room) {
-                  return ExpansionPanel(
-                    backgroundColor: Colors.white,
-                    isExpanded: room.isExpanded,
-                    canTapOnHeader: true,
-                    headerBuilder: (BuildContext context, bool isExpanded) {
-                      return ListTile(
-                        // Animation 2: the icon circle changes colour and
-                        // size smoothly when the room opens or closes.
-                        leading: AnimatedContainer(
-                          duration: const Duration(milliseconds: 300),
-                          curve: Curves.easeInOut,
-                          width: isExpanded ? 52 : 44,
-                          height: isExpanded ? 52 : 44,
-                          decoration: BoxDecoration(
-                            color: isExpanded ? kTeal : kTealPale,
-                            shape: BoxShape.circle,
+            const SizedBox(height: 12),
+            Reveal(
+              animation: _intro,
+              order: 2,
+              child: Container(
+                clipBehavior: Clip.antiAlias,
+                decoration: BoxDecoration(
+                  color: Colors.white,
+                  borderRadius: BorderRadius.circular(20),
+                  border: Border.all(color: kBorder),
+                  boxShadow: const [
+                    BoxShadow(
+                      color: Color(0x12000000),
+                      blurRadius: 24,
+                      offset: Offset(0, 10),
+                    ),
+                  ],
+                ),
+                child: ExpansionPanelList(
+                  elevation: 0,
+                  dividerColor: kBorder,
+                  expansionCallback: (int index, bool isExpanded) {
+                    setState(() => _rooms[index].isExpanded = isExpanded);
+                  },
+                  children: _rooms.map<ExpansionPanel>((RoomType room) {
+                    return ExpansionPanel(
+                      backgroundColor: Colors.white,
+                      isExpanded: room.isExpanded,
+                      canTapOnHeader: true,
+                      headerBuilder: (BuildContext context, bool isExpanded) {
+                        return ListTile(
+                          contentPadding: const EdgeInsets.symmetric(
+                            horizontal: 16,
+                            vertical: 6,
                           ),
-                          child: Icon(
-                            room.icon,
-                            color: isExpanded ? Colors.white : kTeal,
+                          // Animation 2: the icon circle smoothly changes
+                          // colour and size when the room opens or closes.
+                          leading: AnimatedContainer(
+                            duration: const Duration(milliseconds: 300),
+                            curve: Curves.easeInOut,
+                            width: isExpanded ? 50 : 44,
+                            height: isExpanded ? 50 : 44,
+                            decoration: BoxDecoration(
+                              color: isExpanded ? kCharcoal : kCream,
+                              shape: BoxShape.circle,
+                            ),
+                            child: Icon(
+                              room.icon,
+                              color: isExpanded ? kChampagne : kGold,
+                            ),
                           ),
-                        ),
-                        title: Text(
-                          room.name,
-                          style: const TextStyle(fontWeight: FontWeight.w700),
-                        ),
-                        subtitle: room.preference == widget.preferred
-                            ? const Text(
-                                'Your pick',
-                                style: TextStyle(
-                                  color: kGold,
-                                  fontWeight: FontWeight.w700,
-                                ),
-                              )
-                            : null,
-                      );
-                    },
-                    body: Padding(
-                      padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
-                      child: Align(
-                        alignment: Alignment.centerLeft,
-                        child: Text(
-                          room.description,
-                          style: const TextStyle(fontSize: 15, height: 1.4),
+                          title: Text(room.name, style: serifStyle(size: 18)),
+                          subtitle: room.preference == widget.preferred
+                              ? Text('Your pick', style: eyebrowStyle())
+                              : null,
+                        );
+                      },
+                      body: Padding(
+                        padding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
+                        child: Align(
+                          alignment: Alignment.centerLeft,
+                          child: Text(
+                            room.description,
+                            style: const TextStyle(
+                              fontSize: 15,
+                              height: 1.5,
+                              color: kBrown,
+                            ),
+                          ),
                         ),
                       ),
-                    ),
-                  );
-                }).toList(),
+                    );
+                  }).toList(),
+                ),
               ),
             ),
           ],
