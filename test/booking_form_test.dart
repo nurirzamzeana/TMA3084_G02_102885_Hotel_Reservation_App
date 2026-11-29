@@ -1,149 +1,89 @@
+// Student: Nurirzam Zeana Binti Muhammad Zamri
+// Matrix Number: 102885
+// Group: G02
+// Course: TMA3084 Software Engineering Laboratory
+// Lab 06 Lesson 08
 
-import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:your_app/booking_form_page.dart';
+import 'package:hotel_reservation_app/booking_form_page.dart';
+import 'package:material_ui/material_ui.dart';
+
+// Tall test screen so the Reserve button is visible.
+Future<void> pumpForm(WidgetTester tester) async {
+  tester.view.physicalSize = const Size(800, 2400);
+  tester.view.devicePixelRatio = 1.0;
+  addTearDown(tester.view.reset);
+  await tester.pumpWidget(const MaterialApp(home: BookingFormPage()));
+}
+
+// Find a text field by its label, not by its position.
+Finder field(String label) => find.widgetWithText(TextFormField, label);
 
 void main() {
-  group('REQ-12: Booking Form Validation', () {
-    testWidgets(
-      'AC1: Empty fields show validation errors',
-      (WidgetTester tester) async {
-        await tester.pumpWidget(
-          const MaterialApp(
-            home: BookingFormPage(),
-          ),
-        );
+  testWidgets('AC1: empty form shows an error for every required field',
+      (tester) async {
+    await pumpForm(tester);
 
-        await tester.tap(find.text('Reserve'));
-        await tester.pumpAndSettle();
+    await tester.tap(find.text('Reserve'));
+    await tester.pump();
 
-        expect(find.text('Name is required'), findsOneWidget);
-        expect(find.text('Phone number is required'), findsOneWidget);
-        expect(find.text('Please select a check-in date'), findsOneWidget);
-        expect(find.text('Please accept the policy'), findsOneWidget);
-      },
-    );
+    expect(find.text('Please enter your name'), findsOneWidget);
+    expect(find.text('Please enter your phone number'), findsOneWidget);
+    expect(find.text('Choose a check-in date'), findsOneWidget);
+    expect(find.text('Please accept the hotel policy'), findsOneWidget);
+  });
 
-    testWidgets(
-      'AC2: Phone number with fewer than 10 digits shows an error',
-      (WidgetTester tester) async {
-        await tester.pumpWidget(
-          const MaterialApp(
-            home: BookingFormPage(),
-          ),
-        );
+  testWidgets('AC2: phone number with fewer than 10 digits is rejected',
+      (tester) async {
+    await pumpForm(tester);
 
-        await tester.enterText(
-          find.byType(TextFormField).at(1),
-          '123456789',
-        );
+    await tester.enterText(field('Phone number'), '12345');
+    await tester.tap(find.text('Reserve'));
+    await tester.pump();
 
-        await tester.tap(find.text('Reserve'));
-        await tester.pumpAndSettle();
+    expect(find.text('Use 10 or 11 digits, numbers only'), findsOneWidget);
+  });
 
-        expect(
-          find.text('Use 10 or 11 digits, numbers only'),
-          findsOneWidget,
-        );
-      },
-    );
+  testWidgets('AC3: name shorter than 3 characters is rejected',
+      (tester) async {
+    await pumpForm(tester);
 
-    testWidgets(
-      'AC3: Name with fewer than 3 characters shows an error',
-      (WidgetTester tester) async {
-        await tester.pumpWidget(
-          const MaterialApp(
-            home: BookingFormPage(),
-          ),
-        );
+    await tester.enterText(field('Guest name'), 'Al');
+    await tester.tap(find.text('Reserve'));
+    await tester.pump();
 
-        await tester.enterText(
-          find.byType(TextFormField).at(0),
-          'Al',
-        );
+    expect(find.text('Name must have at least 3 characters'), findsOneWidget);
+  });
 
-        await tester.tap(find.text('Reserve'));
-        await tester.pumpAndSettle();
+  testWidgets('AC4: valid booking opens the Choose Your Room screen',
+      (tester) async {
+    await pumpForm(tester);
 
-        expect(
-          find.text('Name must have at least 3 characters'),
-          findsOneWidget,
-        );
-      },
-    );
+    await tester.enterText(field('Guest name'), 'Ali Hassan');
+    await tester.enterText(field('Phone number'), '0123456789');
+    await tester.tap(find.text('Choose check-in date'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('OK'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byType(CheckboxListTile));
+    await tester.pump();
+    await tester.tap(find.text('Reserve'));
+    await tester.pumpAndSettle();
 
-    testWidgets(
-      'AC4: Valid booking details open Choose Your Room screen',
-      (WidgetTester tester) async {
-        await tester.pumpWidget(
-          const MaterialApp(
-            home: BookingFormPage(),
-          ),
-        );
+    expect(find.text('Choose Your Room'), findsOneWidget);
+  });
 
-        await tester.enterText(
-          find.byType(TextFormField).at(0),
-          'Nana',
-        );
+  testWidgets('AC5: typing a valid name removes the name error',
+      (tester) async {
+    await pumpForm(tester);
 
-        await tester.enterText(
-          find.byType(TextFormField).at(1),
-          '0123456789',
-        );
+    await tester.tap(find.text('Reserve'));
+    await tester.pump();
+    expect(find.text('Please enter your name'), findsOneWidget);
 
-        // Select a valid check-in date.
-        await tester.tap(find.text('Check-in Date'));
-        await tester.pumpAndSettle();
+    await tester.enterText(field('Guest name'), 'Ali Hassan');
+    await tester.pump();
 
-        await tester.tap(find.text('15').last);
-        await tester.tap(find.text('OK'));
-        await tester.pumpAndSettle();
-
-        // Accept the policy.
-        await tester.tap(find.byType(Checkbox));
-        await tester.pumpAndSettle();
-
-        await tester.tap(find.text('Reserve'));
-        await tester.pumpAndSettle();
-
-        expect(find.text('Choose Your Room'), findsOneWidget);
-      },
-    );
-
-    testWidgets(
-      'AC5: Typing a valid name removes the name error',
-      (WidgetTester tester) async {
-        await tester.pumpWidget(
-          const MaterialApp(
-            home: BookingFormPage(),
-          ),
-        );
-
-        await tester.enterText(
-          find.byType(TextFormField).at(0),
-          'Al',
-        );
-
-        await tester.tap(find.text('Reserve'));
-        await tester.pumpAndSettle();
-
-        expect(
-          find.text('Name must have at least 3 characters'),
-          findsOneWidget,
-        );
-
-        await tester.enterText(
-          find.byType(TextFormField).at(0),
-          'Alice',
-        );
-
-        await tester.pumpAndSettle();
-
-        expect(
-          find.text('Name must have at least 3 characters'),
-          findsNothing,
-        );
-      },
-    );
+    expect(find.text('Please enter your name'), findsNothing);
   });
 }
