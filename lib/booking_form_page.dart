@@ -3,12 +3,14 @@
 // Group: G02
 // Course: TMA3084 Software Engineering Laboratory
 // Lab 06 Lesson 08
+// Lab 07: added Create account button in the AppBar (Part A2)
 
 import 'package:material_ui/material_ui.dart';
 
 import 'app_theme.dart';
 import 'room_list_page.dart';
 import 'room_type.dart';
+import 'sign_up_page.dart';
 import 'validators.dart';
 
 class BookingFormPage extends StatefulWidget {
@@ -147,6 +149,16 @@ class _BookingFormPageState extends State<BookingFormPage>
         foregroundColor: kCharcoal,
         elevation: 0,
         scrolledUnderElevation: 0,
+        actions: [
+          IconButton(
+            tooltip: 'Create account',
+            icon: const Icon(Icons.person_add_alt_1_outlined),
+            onPressed: () => Navigator.push(
+              context,
+              MaterialPageRoute<void>(builder: (_) => const SignUpPage()),
+            ),
+          ),
+        ],
       ),
       body: Form(
         key: _formKey,
