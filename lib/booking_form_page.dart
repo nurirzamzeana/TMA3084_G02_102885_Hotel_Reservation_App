@@ -4,17 +4,22 @@
 // Course: TMA3084 Software Engineering Laboratory
 // Lab 06 Lesson 08
 // Lab 07: added Create account button in the AppBar (Part A2)
+// Lab 07: saves the booking to Cloud Firestore when a service is given (Part A3)
 
 import 'package:material_ui/material_ui.dart';
 
 import 'app_theme.dart';
+import 'reservation_service.dart';
 import 'room_list_page.dart';
 import 'room_type.dart';
 import 'sign_up_page.dart';
 import 'validators.dart';
 
 class BookingFormPage extends StatefulWidget {
-  const BookingFormPage({super.key});
+  const BookingFormPage({super.key, this.reservationService});
+
+  /// When null (for example in tests) the booking is not saved to Firestore.
+  final ReservationService? reservationService;
 
   @override
   State<BookingFormPage> createState() => _BookingFormPageState();
@@ -37,6 +42,7 @@ class _BookingFormPageState extends State<BookingFormPage>
   RoomPreference _room = RoomPreference.double;
   bool _breakfast = false;
   bool _accepted = false;
+  bool _saving = false;
   String? _dateError;
   String? _policyError;
 
@@ -69,7 +75,7 @@ class _BookingFormPageState extends State<BookingFormPage>
     });
   }
 
-  void _submit() {
+  Future<void> _submit() async {
     final formIsValid = _formKey.currentState!.validate();
     final dateError = validateCheckIn(_checkIn);
     final policyError = validateAgreement(_accepted);
@@ -80,10 +86,48 @@ class _BookingFormPageState extends State<BookingFormPage>
     if (!formIsValid || dateError != null || policyError != null) return;
 
     final guest = _nameController.text.trim();
+    final selectedDate = _checkIn!;
     final checkInText =
-        MaterialLocalizations.of(context).formatShortDate(_checkIn!);
+        MaterialLocalizations.of(context).formatShortDate(selectedDate);
+    final messenger = ScaffoldMessenger.of(context);
+    final navigator = Navigator.of(context);
 
-    ScaffoldMessenger.of(context).showSnackBar(
+    // Part A3: save to Firestore first. Without a service (tests) this is
+    // skipped, so the old behaviour stays exactly the same.
+    final service = widget.reservationService;
+    if (service != null) {
+      setState(() => _saving = true);
+      try {
+        await service.saveReservation(
+          guestName: guest,
+          phone: _phoneController.text.trim(),
+          checkIn: selectedDate,
+          guests: _guests.round(),
+          roomType: _room.name,
+          breakfast: _breakfast,
+        );
+      } on ReservationException catch (e) {
+        if (!mounted) return;
+        setState(() => _saving = false);
+        messenger.showSnackBar(
+          SnackBar(
+            behavior: SnackBarBehavior.floating,
+            backgroundColor: kError,
+            shape:
+                RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+            content: Text(
+              e.message,
+              style: const TextStyle(color: Colors.white),
+            ),
+          ),
+        );
+        return;
+      }
+      if (!mounted) return;
+      setState(() => _saving = false);
+    }
+
+    messenger.showSnackBar(
       SnackBar(
         behavior: SnackBarBehavior.floating,
         backgroundColor: kCharcoal,
@@ -96,8 +140,7 @@ class _BookingFormPageState extends State<BookingFormPage>
     );
 
     // Smooth fade transition to the next screen.
-    Navigator.push(
-      context,
+    navigator.push(
       PageRouteBuilder<void>(
         transitionDuration: const Duration(milliseconds: 450),
         pageBuilder: (context, animation, secondaryAnimation) => RoomListPage(
@@ -416,7 +459,7 @@ class _BookingFormPageState extends State<BookingFormPage>
                 animation: _intro,
                 order: 4,
                 child: FilledButton.icon(
-                  onPressed: _submit,
+                  onPressed: _saving ? null : _submit,
                   style: FilledButton.styleFrom(
                     backgroundColor: kCharcoal,
                     foregroundColor: Colors.white,
@@ -425,7 +468,16 @@ class _BookingFormPageState extends State<BookingFormPage>
                       borderRadius: BorderRadius.circular(16),
                     ),
                   ),
-                  icon: const Icon(Icons.arrow_forward, size: 20),
+                  icon: _saving
+                      ? const SizedBox(
+                          height: 20,
+                          width: 20,
+                          child: CircularProgressIndicator(
+                            strokeWidth: 2,
+                            color: Colors.white,
+                          ),
+                        )
+                      : const Icon(Icons.arrow_forward, size: 20),
                   label: const Text('Reserve'),
                 ),
               ),

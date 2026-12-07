@@ -3,6 +3,7 @@
 // Group: G02
 // Course: TMA3084 Software Engineering Laboratory
 // Lab 07 Lesson 09 - Part A1: Firebase initialisation
+// Part A3: booking page now receives the Firestore reservation service
 
 import 'package:firebase_core/firebase_core.dart';
 import 'package:material_ui/material_ui.dart';
@@ -10,6 +11,7 @@ import 'package:material_ui/material_ui.dart';
 import 'app_theme.dart';
 import 'booking_form_page.dart';
 import 'firebase_options.dart';
+import 'reservation_service.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -32,7 +34,7 @@ class HotelReservationApp extends StatelessWidget {
     return MaterialApp(
       title: 'Hotel Reservation',
       theme: buildAppTheme(),
-      home: const BookingFormPage(),
+      home: BookingFormPage(reservationService: FirebaseReservationService()),
     );
   }
 }
