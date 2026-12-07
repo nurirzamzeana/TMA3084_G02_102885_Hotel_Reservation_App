@@ -62,7 +62,6 @@ class DefaultFirebaseOptions {
     projectId: 'tma3084-g02-102885',
     storageBucket: 'tma3084-g02-102885.firebasestorage.app',
   );
-
   static const FirebaseOptions ios = FirebaseOptions(
     apiKey: 'AIzaSyCTOjlkccgbnDv1AJwD7AnXAJCK1wZctlY',
     appId: '1:770967197974:ios:a717969c5d97dc6e429837',
