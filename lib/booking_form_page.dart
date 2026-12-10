@@ -12,6 +12,7 @@ import 'package:material_ui/material_ui.dart';
 
 import 'ai_assistant_page.dart';
 import 'hotel_map_page.dart';
+import 'hotel_repository.dart';
 import 'app_theme.dart';
 import 'reservation_service.dart';
 import 'room_list_page.dart';
@@ -202,7 +203,7 @@ class _BookingFormPageState extends State<BookingFormPage>
             icon: const Icon(Icons.map_outlined),
             onPressed: () => Navigator.push(
               context,
-              MaterialPageRoute<void>(builder: (_) => const HotelMapPage()),
+              MaterialPageRoute<void>(builder: (_) => HotelMapPage(hotelRepository: FirebaseHotelRepository())),
             ),
           ),
           IconButton(

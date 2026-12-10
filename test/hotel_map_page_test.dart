@@ -2,17 +2,44 @@
 // Matrix Number: 102885
 // Group: G02
 // Course: TMA3084 Software Engineering Laboratory
-// Lab 08 Lesson 10 - Part C: tests for the map screen (no network)
+// Lab 08 Lesson 10 - Part C: tests for the map screen and hotel markers
+
+import 'dart:async';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:free_map/free_map.dart';
+import 'package:hotel_reservation_app/hotel.dart';
 import 'package:hotel_reservation_app/hotel_map_page.dart';
+import 'package:hotel_reservation_app/hotel_repository.dart';
 import 'package:hotel_reservation_app/map_config.dart';
 import 'package:material_ui/material_ui.dart';
+
+import 'fake_hotel_repository.dart';
+
+// Both hotels are a few hundred metres from FCSIT, so they are on screen.
+const _hotels = [
+  Hotel(
+    id: '1',
+    name: 'Aurelia Residences Samarahan',
+    city: 'Kota Samarahan',
+    pricePerNight: 120,
+    latitude: 1.4700,
+    longitude: 110.4300,
+  ),
+  Hotel(
+    id: '2',
+    name: 'Aurelia Residences Kuching',
+    city: 'Kuching',
+    pricePerNight: 140.5,
+    latitude: 1.4660,
+    longitude: 110.4280,
+  ),
+];
 
 Future<MapController> pumpMap(
   WidgetTester t, {
   String mapKey = 'test-key',
+  HotelRepository? hotels,
 }) async {
   final controller = MapController();
   await t.pumpWidget(
@@ -21,9 +48,11 @@ Future<MapController> pumpMap(
         mapController: controller,
         tiles: const SizedBox.shrink(),
         mapKey: mapKey,
+        hotelRepository: hotels,
       ),
     ),
   );
+  await t.pump();
   await t.pump();
   return controller;
 }
@@ -78,6 +107,63 @@ void main() {
     testWidgets('shows no warning when a key is given', (t) async {
       await pumpMap(t);
       expect(find.byKey(const Key('map_key_missing')), findsNothing);
+    });
+  });
+
+  group('TMA3084 G02 102885 - hotel markers', () {
+    testWidgets('shows no hotel status without a repository', (t) async {
+      await pumpMap(t);
+      expect(find.byKey(const Key('hotel_status')), findsNothing);
+    });
+
+    testWidgets('shows a marker with a tooltip for every hotel', (t) async {
+      await pumpMap(t, hotels: FakeHotelRepository(Stream.value(_hotels)));
+      expect(find.byIcon(Icons.hotel), findsNWidgets(2));
+      expect(find.byTooltip(_hotels[0].label), findsOneWidget);
+      expect(find.byTooltip(_hotels[1].label), findsOneWidget);
+      expect(find.text('2 hotels'), findsOneWidget);
+    });
+
+    testWidgets('says "1 hotel" for a single hotel', (t) async {
+      await pumpMap(
+        t,
+        hotels: FakeHotelRepository(Stream.value([_hotels.first])),
+      );
+      expect(find.text('1 hotel'), findsOneWidget);
+    });
+
+    testWidgets('shows loading before the first snapshot', (t) async {
+      final controller = StreamController<List<Hotel>>();
+      addTearDown(controller.close);
+      await pumpMap(t, hotels: FakeHotelRepository(controller.stream));
+      expect(find.text('Loading hotels...'), findsOneWidget);
+    });
+
+    testWidgets('shows the message of a HotelException', (t) async {
+      await pumpMap(
+        t,
+        hotels: FakeHotelRepository(
+          Stream<List<Hotel>>.error(const HotelException('No hotels today')),
+        ),
+      );
+      expect(find.text('No hotels today'), findsOneWidget);
+    });
+
+    testWidgets('shows a generic message for other errors', (t) async {
+      await pumpMap(
+        t,
+        hotels: FakeHotelRepository(
+          Stream<List<Hotel>>.error(Exception('network down')),
+        ),
+      );
+      expect(find.text('Could not load the hotels.'), findsOneWidget);
+    });
+
+    testWidgets('tapping a marker shows the hotel details', (t) async {
+      await pumpMap(t, hotels: FakeHotelRepository(Stream.value(_hotels)));
+      await t.tap(find.byTooltip(_hotels[0].label));
+      await t.pump();
+      expect(find.text(_hotels[0].label), findsOneWidget);
     });
   });
 }
