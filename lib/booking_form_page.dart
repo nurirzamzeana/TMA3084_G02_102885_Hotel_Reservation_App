@@ -6,10 +6,12 @@
 // Lab 07: added Create account button in the AppBar (Part A2)
 // Lab 07: saves the booking to Cloud Firestore when a service is given (Part A3)
 // Lab 07: added Ask the concierge (Gemini) button in the AppBar (Part A4)
+// Lab 08: added Hotel map button in the AppBar (Part B)
 
 import 'package:material_ui/material_ui.dart';
 
 import 'ai_assistant_page.dart';
+import 'hotel_map_page.dart';
 import 'app_theme.dart';
 import 'reservation_service.dart';
 import 'room_list_page.dart';
@@ -195,6 +197,14 @@ class _BookingFormPageState extends State<BookingFormPage>
         elevation: 0,
         scrolledUnderElevation: 0,
         actions: [
+          IconButton(
+            tooltip: 'Hotel map',
+            icon: const Icon(Icons.map_outlined),
+            onPressed: () => Navigator.push(
+              context,
+              MaterialPageRoute<void>(builder: (_) => const HotelMapPage()),
+            ),
+          ),
           IconButton(
             tooltip: 'Ask the concierge',
             icon: const Icon(Icons.auto_awesome_outlined),
