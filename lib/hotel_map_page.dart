@@ -2,8 +2,8 @@
 // Matrix Number: 102885
 // Group: G02
 // Course: TMA3084 Software Engineering Laboratory
-// Lab 08 Lesson 10 - Part B: map centred on FCSIT with buttons, tooltips
-// and hotel markers read from Cloud Firestore
+// Lab 08 Lesson 10 - Part B: map centred on FCSIT with buttons, tooltips,
+// hotel markers from Cloud Firestore, Locate me and the nearest hotel message
 
 import 'package:free_map/free_map.dart';
 import 'package:material_ui/material_ui.dart';
@@ -11,7 +11,9 @@ import 'package:material_ui/material_ui.dart';
 import 'app_theme.dart';
 import 'hotel.dart';
 import 'hotel_repository.dart';
+import 'location_service.dart';
 import 'map_config.dart';
+import 'nearest_hotel.dart';
 
 class HotelMapPage extends StatefulWidget {
   const HotelMapPage({
@@ -20,6 +22,7 @@ class HotelMapPage extends StatefulWidget {
     this.tiles,
     this.mapKey = kMapTilerKey,
     this.hotelRepository,
+    this.locationService,
   });
 
   /// Tests pass their own controller to read the camera.
@@ -34,6 +37,9 @@ class HotelMapPage extends StatefulWidget {
   /// Where the hotels come from. When null, no hotel markers are shown.
   final HotelRepository? hotelRepository;
 
+  /// Tests pass a fake here. The app uses the phone's GPS when it is null.
+  final LocationService? locationService;
+
   @override
   State<HotelMapPage> createState() => _HotelMapPageState();
 }
@@ -42,11 +48,60 @@ class _HotelMapPageState extends State<HotelMapPage> {
   late final MapController _map = widget.mapController ?? MapController();
   late final Stream<List<Hotel>>? _hotels =
       widget.hotelRepository?.watchHotels();
+  late final LocationService _location =
+      widget.locationService ?? GeolocatorLocationService();
+
+  List<Hotel> _latestHotels = const [];
+  bool _locating = false;
+  LatLng? _userPosition;
+  ({String text, bool isError})? _note;
 
   @override
   void dispose() {
     if (widget.mapController == null) _map.dispose();
     super.dispose();
+  }
+
+  Future<void> _locate() async {
+    if (_locating) return;
+    setState(() {
+      _locating = true;
+      _note = null;
+    });
+    try {
+      final here = await _location.currentLocation();
+      if (!mounted) return;
+      final nearest =
+          findNearestHotel(_latestHotels, here.latitude, here.longitude);
+      final position = LatLng(here.latitude, here.longitude);
+      setState(() {
+        _locating = false;
+        _userPosition = position;
+        _note = nearest == null
+            ? (text: 'No hotels to compare yet.', isError: false)
+            : (
+                text: 'Nearest hotel: ${nearest.hotel.name}, '
+                    '${formatDistance(nearest.metres)} away',
+                isError: false,
+              );
+      });
+      _map.move(position, 14.0);
+    } on LocationException catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _locating = false;
+        _note = (text: e.message, isError: true);
+      });
+    } catch (_) {
+      if (!mounted) return;
+      setState(() {
+        _locating = false;
+        _note = (
+          text: 'Could not get your location. Please try again.',
+          isError: true,
+        );
+      });
+    }
   }
 
   Widget _tileLayer() {
@@ -62,7 +117,7 @@ class _HotelMapPageState extends State<HotelMapPage> {
   Widget _mapButton({
     required IconData icon,
     required String tooltip,
-    required VoidCallback onPressed,
+    required VoidCallback? onPressed,
   }) {
     return IconButton.filled(
       tooltip: tooltip,
@@ -105,6 +160,32 @@ class _HotelMapPageState extends State<HotelMapPage> {
     return (text: count == 1 ? '1 hotel' : '$count hotels', isError: false);
   }
 
+  Widget _noteCard(({String text, bool isError}) note) {
+    final tone = note.isError ? kError : kBrown;
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 8),
+      child: LuxCard(
+        key: const Key('location_note'),
+        padding: const EdgeInsets.all(12),
+        child: Row(
+          children: [
+            Icon(
+              note.isError ? Icons.location_off_outlined : Icons.hotel,
+              color: note.isError ? kError : kGold,
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Text(
+                note.text,
+                style: TextStyle(color: tone, fontSize: 13),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -120,7 +201,10 @@ class _HotelMapPageState extends State<HotelMapPage> {
         stream: _hotels,
         builder: (context, snapshot) {
           final hotels = snapshot.data ?? const <Hotel>[];
+          _latestHotels = hotels;
           final status = _status(snapshot);
+          final user = _userPosition;
+          final note = _note;
           return Stack(
             children: [
               FlutterMap(
@@ -146,6 +230,20 @@ class _HotelMapPageState extends State<HotelMapPage> {
                         ),
                       ),
                       ...hotels.map(_hotelMarker),
+                      if (user != null)
+                        Marker(
+                          point: user,
+                          width: 44,
+                          height: 44,
+                          child: const Tooltip(
+                            message: 'You are here',
+                            child: Icon(
+                              Icons.person_pin_circle,
+                              color: Colors.blue,
+                              size: 38,
+                            ),
+                          ),
+                        ),
                     ],
                   ),
                 ],
@@ -159,6 +257,12 @@ class _HotelMapPageState extends State<HotelMapPage> {
                       icon: Icons.home_work_outlined,
                       tooltip: 'Go to FCSIT',
                       onPressed: () => _map.move(kFcsit, 15.0),
+                    ),
+                    const SizedBox(height: 8),
+                    _mapButton(
+                      icon: Icons.my_location,
+                      tooltip: 'Locate me',
+                      onPressed: _locating ? null : _locate,
                     ),
                     const SizedBox(height: 8),
                     _mapButton(
@@ -209,29 +313,35 @@ class _HotelMapPageState extends State<HotelMapPage> {
                     ),
                   ),
                 ),
-              if (widget.mapKey.isEmpty)
-                const Positioned(
-                  left: 12,
-                  right: 12,
-                  bottom: 40,
-                  child: LuxCard(
-                    key: Key('map_key_missing'),
-                    padding: EdgeInsets.all(12),
-                    child: Row(
-                      children: [
-                        Icon(Icons.key_off_outlined, color: kError),
-                        SizedBox(width: 12),
-                        Expanded(
-                          child: Text(
-                            'Map key missing. Run the app with '
-                            '--dart-define-from-file=env.json',
-                            style: TextStyle(color: kBrown, fontSize: 13),
-                          ),
+              Positioned(
+                left: 12,
+                right: 12,
+                bottom: 28,
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    if (note != null) _noteCard(note),
+                    if (widget.mapKey.isEmpty)
+                      const LuxCard(
+                        key: Key('map_key_missing'),
+                        padding: EdgeInsets.all(12),
+                        child: Row(
+                          children: [
+                            Icon(Icons.key_off_outlined, color: kError),
+                            SizedBox(width: 12),
+                            Expanded(
+                              child: Text(
+                                'Map key missing. Run the app with '
+                                '--dart-define-from-file=env.json',
+                                style: TextStyle(color: kBrown, fontSize: 13),
+                              ),
+                            ),
+                          ],
                         ),
-                      ],
-                    ),
-                  ),
+                      ),
+                  ],
                 ),
+              ),
               const Positioned(
                 left: 8,
                 bottom: 8,

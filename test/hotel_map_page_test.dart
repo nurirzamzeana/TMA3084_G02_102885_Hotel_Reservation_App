@@ -2,7 +2,7 @@
 // Matrix Number: 102885
 // Group: G02
 // Course: TMA3084 Software Engineering Laboratory
-// Lab 08 Lesson 10 - Part C: tests for the map screen and hotel markers
+// Lab 08 Lesson 10 - Part C: tests for the map, hotel markers and Locate me
 
 import 'dart:async';
 
@@ -11,10 +11,13 @@ import 'package:free_map/free_map.dart';
 import 'package:hotel_reservation_app/hotel.dart';
 import 'package:hotel_reservation_app/hotel_map_page.dart';
 import 'package:hotel_reservation_app/hotel_repository.dart';
+import 'package:hotel_reservation_app/location_service.dart';
 import 'package:hotel_reservation_app/map_config.dart';
+import 'package:hotel_reservation_app/nearest_hotel.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'fake_hotel_repository.dart';
+import 'fake_location_service.dart';
 
 // Both hotels are a few hundred metres from FCSIT, so they are on screen.
 const _hotels = [
@@ -40,6 +43,7 @@ Future<MapController> pumpMap(
   WidgetTester t, {
   String mapKey = 'test-key',
   HotelRepository? hotels,
+  LocationService? location,
 }) async {
   final controller = MapController();
   await t.pumpWidget(
@@ -49,6 +53,7 @@ Future<MapController> pumpMap(
         tiles: const SizedBox.shrink(),
         mapKey: mapKey,
         hotelRepository: hotels,
+        locationService: location,
       ),
     ),
   );
@@ -69,6 +74,7 @@ void main() {
     testWidgets('has buttons with tooltips', (t) async {
       await pumpMap(t);
       expect(find.byTooltip('Go to FCSIT'), findsOneWidget);
+      expect(find.byTooltip('Locate me'), findsOneWidget);
       expect(find.byTooltip('Zoom in'), findsOneWidget);
       expect(find.byTooltip('Zoom out'), findsOneWidget);
       expect(find.byTooltip('FCSIT, UNIMAS'), findsOneWidget);
@@ -164,6 +170,124 @@ void main() {
       await t.tap(find.byTooltip(_hotels[0].label));
       await t.pump();
       expect(find.text(_hotels[0].label), findsOneWidget);
+    });
+  });
+
+  group('TMA3084 G02 102885 - Locate me', () {
+    const here = UserLocation(1.4665, 110.4281);
+
+    testWidgets('moves the map and shows the nearest hotel', (t) async {
+      final controller = await pumpMap(
+        t,
+        hotels: FakeHotelRepository(Stream.value(_hotels)),
+        location: FakeLocationService(location: here),
+      );
+      await t.tap(find.byTooltip('Locate me'));
+      await t.pumpAndSettle();
+
+      final metres = distanceMetres(
+        here.latitude,
+        here.longitude,
+        _hotels[1].latitude,
+        _hotels[1].longitude,
+      );
+      expect(
+        find.text(
+          'Nearest hotel: Aurelia Residences Kuching, '
+          '${formatDistance(metres)} away',
+        ),
+        findsOneWidget,
+      );
+      expect(find.byIcon(Icons.person_pin_circle), findsOneWidget);
+      expect(controller.camera.zoom, 14.0);
+      expect(controller.camera.center.latitude, closeTo(here.latitude, 1e-6));
+    });
+
+    testWidgets('says so when there are no hotels to compare', (t) async {
+      await pumpMap(t, location: FakeLocationService(location: here));
+      await t.tap(find.byTooltip('Locate me'));
+      await t.pumpAndSettle();
+      expect(find.text('No hotels to compare yet.'), findsOneWidget);
+    });
+
+    testWidgets('shows the permission denied message', (t) async {
+      await pumpMap(
+        t,
+        hotels: FakeHotelRepository(Stream.value(_hotels)),
+        location: FakeLocationService(
+          error: const LocationException(
+            LocationFailure.denied,
+            'Location permission was denied. Allow it to find the nearest '
+            'hotel.',
+          ),
+        ),
+      );
+      await t.tap(find.byTooltip('Locate me'));
+      await t.pumpAndSettle();
+      expect(find.byKey(const Key('location_note')), findsOneWidget);
+      expect(
+        find.text(
+          'Location permission was denied. Allow it to find the nearest '
+          'hotel.',
+        ),
+        findsOneWidget,
+      );
+      expect(find.byIcon(Icons.person_pin_circle), findsNothing);
+    });
+
+    testWidgets('shows the message when location is turned off', (t) async {
+      await pumpMap(
+        t,
+        location: FakeLocationService(
+          error: const LocationException(
+            LocationFailure.serviceOff,
+            'Location is turned off. Turn it on in the phone settings, '
+            'then try again.',
+          ),
+        ),
+      );
+      await t.tap(find.byTooltip('Locate me'));
+      await t.pumpAndSettle();
+      expect(
+        find.text(
+          'Location is turned off. Turn it on in the phone settings, '
+          'then try again.',
+        ),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('shows a generic message for unknown errors', (t) async {
+      await pumpMap(
+        t,
+        location: FakeLocationService(error: Exception('gps broke')),
+      );
+      await t.tap(find.byTooltip('Locate me'));
+      await t.pumpAndSettle();
+      expect(
+        find.text('Could not get your location. Please try again.'),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('locks the button while the position is being read',
+        (t) async {
+      final gate = Completer<void>();
+      await pumpMap(
+        t,
+        hotels: FakeHotelRepository(Stream.value(_hotels)),
+        location: FakeLocationService(location: here, gate: gate),
+      );
+      await t.tap(find.byTooltip('Locate me'));
+      await t.pump();
+      final button = t.widget<IconButton>(
+        find.widgetWithIcon(IconButton, Icons.my_location),
+      );
+      expect(button.onPressed, isNull);
+
+      gate.complete();
+      await t.pumpAndSettle();
+      expect(find.byKey(const Key('location_note')), findsOneWidget);
     });
   });
 }
