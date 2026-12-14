@@ -1,3 +1,4 @@
+
 // Student: Nurirzam Zeana Binti Muhammad Zamri
 // Matrix Number: 102885
 // Group: G02
@@ -38,6 +39,25 @@ void main() {
       expect(find.byKey(const Key('ai_state_success')), findsOneWidget);
       expect(find.text('Visit the waterfront.'), findsOneWidget);
       expect(fake.lastPrompt, contains('What can I do in Kuching?'));
+    });
+
+    testWidgets('clears the question and returns to the empty state',
+        (t) async {
+      await pumpPage(t, FakeAiService(answer: 'Visit the waterfront.'));
+      await ask(t, 'What can I do in Kuching?');
+      await t.pumpAndSettle();
+
+      await t.tap(find.byKey(const Key('ai_clear_button')));
+      await t.pumpAndSettle();
+
+      expect(find.byKey(const Key('ai_state_empty')), findsOneWidget);
+      expect(find.byKey(const Key('ai_prompt')), findsOneWidget);
+      expect(
+        t.widget<TextField>(
+          find.byKey(const Key('ai_prompt')),
+        ).controller!.text,
+        isEmpty,
+      );
     });
 
     testWidgets('shows loading and locks the button while waiting',
