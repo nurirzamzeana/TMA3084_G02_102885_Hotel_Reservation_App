@@ -1,3 +1,4 @@
+
 // Student: Nurirzam Zeana Binti Muhammad Zamri
 // Matrix Number: 102885
 // Group: G02
@@ -60,6 +61,15 @@ class _AiAssistantPageState extends State<AiAssistantPage> {
     } catch (_) {
       _fail('Something went wrong.');
     }
+  }
+
+  void _clear() {
+    setState(() {
+      _prompt.clear();
+      _answer = '';
+      _error = '';
+      _status = AiStatus.empty;
+    });
   }
 
   void _fail(String message) {
@@ -197,6 +207,12 @@ class _AiAssistantPageState extends State<AiAssistantPage> {
                       size: 20,
                     ),
                     label: Text(buttonText),
+                  ),
+                  TextButton.icon(
+                    key: const Key('ai_clear_button'),
+                    onPressed: loading ? null : _clear,
+                    icon: const Icon(Icons.clear_all),
+                    label: const Text('Clear'),
                   ),
                 ],
               ),
